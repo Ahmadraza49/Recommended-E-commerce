@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <!-- deep ink tile with a faint lift toward the top -->
+    <linearGradient id="tile" x1="32" y1="0" x2="32" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1B1B1F"/>
+      <stop offset="1" stop-color="#0B0B0D"/>
+    </linearGradient>
+    <!-- signal-blue glow rising behind the peak -->
+    <radialGradient id="glow" cx="32" cy="50" r="30" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2E5CFF" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#2E5CFF" stop-opacity="0"/>
+    </radialGradient>
+    <!-- light facet -->
+    <linearGradient id="left" x1="32" y1="10" x2="32" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#D9DEEA"/>
+    </linearGradient>
+    <!-- signal-blue facet catching the light -->
+    <linearGradient id="right" x1="32" y1="10" x2="32" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#9DB4FF"/>
+      <stop offset="0.5" stop-color="#5A7EFF"/>
+      <stop offset="1" stop-color="#2E5CFF"/>
+    </linearGradient>
+    <!-- glassy top edge highlight on the tile -->
+    <linearGradient id="rim" x1="32" y1="0" x2="32" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.18"/>
+      <stop offset="0.4" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="64" height="64" rx="15" fill="url(#tile)"/>
+  <rect width="64" height="64" rx="15" fill="url(#glow)"/>
+  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="14.25" stroke="url(#rim)" stroke-width="1.5"/>
+
+  <!-- Apex peak: left facet, blue facet, summit notch -->
+  <path d="M32 10L11 51H29.4L32 10Z" fill="url(#left)"/>
+  <path d="M32 10L53 51H34.6L32 10Z" fill="url(#right)"/>
+  <path d="M32 10L37.2 20.5H26.8L32 10Z" fill="#0B0B0D" fill-opacity="0.85"/>
+</svg>

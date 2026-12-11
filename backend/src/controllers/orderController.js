@@ -358,6 +358,131 @@ export const updateOrderStatus = asyncHandler(async (req, res) => {
   res.json({ success: true, data: order })
 })
 
+// ── returns ──────────────────────────────────────────────────────────────────
+
+export const RETURN_WINDOW_DAYS = 14
+const RETURN_REASONS = [
+  'Item arrived damaged or defective',
+  'Wrong item received',
+  'Item not as described',
+  'Size or fit is not right',
+  'Changed my mind',
+]
+
+// when the parcel was handed over — the 14 days count from here
+const deliveredAt = (order) => {
+  const hit = [...(order.statusHistory || [])].reverse().find((h) => h.status === 'delivered')
+  return new Date(hit?.at || order.updatedAt)
+}
+
+// @desc    Buyer asks to return a delivered order (within 14 days of delivery)
+// @route   PUT /api/orders/:id/return
+// @access  Private (order owner)
+export const requestReturn = asyncHandler(async (req, res) => {
+  const order = await Order.findById(req.params.id)
+  if (!order || String(order.user) !== String(req.user._id)) {
+    res.status(404)
+    throw new Error('Order not found')
+  }
+  if (order.status !== 'delivered') {
+    res.status(400)
+    throw new Error('Only a delivered order can be returned')
+  }
+  if (order.returnRequest) {
+    res.status(400)
+    throw new Error('A return has already been requested for this order')
+  }
+  const daysSince = (Date.now() - deliveredAt(order).getTime()) / 86400000
+  if (daysSince > RETURN_WINDOW_DAYS) {
+    res.status(400)
+    throw new Error(`The ${RETURN_WINDOW_DAYS}-day return window for this order has ended`)
+  }
+  const reason = String(req.body.reason || '')
+  if (!RETURN_REASONS.includes(reason)) {
+    res.status(400)
+    throw new Error('Please choose a reason for the return')
+  }
+  const note = String(req.body.note || '').trim().slice(0, 300)
+
+  order.returnRequest = { status: 'requested', reason, note }
+  order.statusHistory.push({ status: 'return_requested', note: reason })
+  await order.save()
+
+  const sellers = [...new Set(order.items.map((i) => String(i.seller)))]
+  await Promise.all(
+    sellers.map((s) => notify(s, `Return requested for order #${order.trackingId}: ${reason}.`, order._id))
+  ).catch(() => {})
+  await notify(order.user, `Your return request for order #${order.trackingId} was sent to the seller.`, order._id)
+
+  res.status(201).json({ success: true, data: order })
+})
+
+// @desc    Seller / admin answers a return: approve, reject, or mark it received + refunded
+// @route   PUT /api/orders/:id/return/resolve
+// @access  Private/Seller|Admin
+export const resolveReturn = asyncHandler(async (req, res) => {
+  const action = String(req.body.action || '')
+  const response = String(req.body.response || '').trim().slice(0, 300)
+
+  const order = await Order.findById(req.params.id)
+  if (!order || !order.returnRequest) {
+    res.status(404)
+    throw new Error('No return request found for this order')
+  }
+
+  const isAdmin = req.user.role === 'admin'
+  const sellerIds = order.items.map((i) => String(i.seller))
+  // like cancelling: a seller may only act when the whole order is theirs
+  if (!isAdmin && !sellerIds.every((id) => id === String(req.user._id))) {
+    res.status(403)
+    throw new Error(
+      sellerIds.includes(String(req.user._id))
+        ? "This order also contains other sellers' items — only an admin can handle its return"
+        : 'Not authorized to handle this return'
+    )
+  }
+
+  const rr = order.returnRequest
+  if (action === 'approve' || action === 'reject') {
+    if (rr.status !== 'requested') {
+      res.status(400)
+      throw new Error('This return has already been answered')
+    }
+    if (action === 'reject' && response.length < 3) {
+      res.status(400)
+      throw new Error('Please tell the buyer why the return was rejected')
+    }
+    rr.status = action === 'approve' ? 'approved' : 'rejected'
+    rr.response = response
+    rr.resolvedAt = new Date()
+  } else if (action === 'refund') {
+    if (rr.status !== 'approved') {
+      res.status(400)
+      throw new Error('Approve the return before marking it received and refunded')
+    }
+    await restoreStock(order.items)
+    rr.status = 'refunded'
+    rr.resolvedAt = new Date()
+    if (order.paymentStatus === 'paid') order.paymentStatus = 'refunded'
+  } else {
+    res.status(400)
+    throw new Error('Invalid action')
+  }
+
+  order.statusHistory.push({ status: `return_${rr.status}`, note: response })
+  order.markModified('returnRequest')
+  await order.save()
+
+  const messages = {
+    approved: `Your return for order #${order.trackingId} was approved. The courier will collect the item.`,
+    rejected: `Your return for order #${order.trackingId} was not approved: ${response}`,
+    refunded: `We received the item from order #${order.trackingId}. Your refund is being processed.`,
+  }
+  await notify(order.user, messages[rr.status], order._id)
+
+  res.json({ success: true, data: order })
+})
+
 // @desc    Get orders containing the seller's products
 // @route   GET /api/orders/seller
 // @access  Private/Seller

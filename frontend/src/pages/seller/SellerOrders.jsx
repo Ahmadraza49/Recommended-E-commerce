@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import api, { getErrorMessage } from '../../lib/api'
 import { formatPrice } from '../../lib/format'
+import ReturnPanel, { RETURN_STATUS } from '../../components/ReturnPanel'
 
 const FLOW = ['pending', 'confirmed', 'shipped', 'out_for_delivery', 'delivered']
 
@@ -68,6 +69,12 @@ export default function SellerOrders() {
                   <option key={s} value={s} className="text-ink capitalize">{s.replace(/_/g, ' ')}</option>
                 ))}
               </select>
+              {o.returnRequest && (
+                <span className={`text-xs font-medium px-2.5 py-1 rounded-full ${RETURN_STATUS[o.returnRequest.status].tone}`}>
+                  {RETURN_STATUS[o.returnRequest.status].label}
+                </span>
+              )}
+              <ReturnPanel order={o} onUpdated={(upd) => setOrders((prev) => prev.map((x) => (x._id === upd._id ? { ...x, ...upd } : x)))} />
             </div>
           ))}
         </div>

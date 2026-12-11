@@ -12,6 +12,20 @@ const orderItemSchema = new mongoose.Schema(
   { _id: false }
 )
 
+// A buyer's request to send a delivered order back (one per order)
+const returnRequestSchema = new mongoose.Schema(
+  {
+    status: { type: String, enum: ['requested', 'approved', 'rejected', 'refunded'], default: 'requested' },
+    reason: { type: String, required: true },
+    note: { type: String, default: '' },
+    requestedAt: { type: Date, default: Date.now },
+    // what the seller / admin wrote when they approved or rejected it
+    response: { type: String, default: '' },
+    resolvedAt: Date,
+  },
+  { _id: false }
+)
+
 const orderSchema = new mongoose.Schema(
   {
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
@@ -40,6 +54,7 @@ const orderSchema = new mongoose.Schema(
       enum: ['pending', 'confirmed', 'shipped', 'out_for_delivery', 'delivered', 'cancelled'],
       default: 'pending',
     },
+    returnRequest: { type: returnRequestSchema, default: undefined },
     trackingId: { type: String, unique: true, sparse: true },
     courier: { type: String, default: 'TCS' },
     statusHistory: [

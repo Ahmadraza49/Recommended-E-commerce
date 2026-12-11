@@ -6,6 +6,16 @@ import api, { getErrorMessage } from '../lib/api'
 import { formatPrice } from '../lib/format'
 import { useAuthStore } from '../store/authStore'
 import ReviewForm from '../components/ReviewForm'
+import ReturnPanel, { RETURN_STATUS } from '../components/ReturnPanel'
+
+const RETURN_WINDOW_DAYS = 14
+const RETURN_REASONS = [
+  'Item arrived damaged or defective',
+  'Wrong item received',
+  'Item not as described',
+  'Size or fit is not right',
+  'Changed my mind',
+]
 
 const STEPS = ['pending', 'confirmed', 'shipped', 'out_for_delivery', 'delivered']
 
@@ -49,6 +59,11 @@ export default function OrderDetail() {
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [cancelling, setCancelling] = useState(false)
   const [cancelError, setCancelError] = useState('')
+  const [returnOpen, setReturnOpen] = useState(false)
+  const [reason, setReason] = useState('')
+  const [returnNote, setReturnNote] = useState('')
+  const [returning, setReturning] = useState(false)
+  const [returnError, setReturnError] = useState('')
 
   useEffect(() => {
     api
@@ -76,6 +91,26 @@ export default function OrderDetail() {
       setCancelling(false)
     }
   }
+
+  const handleReturn = async (e) => {
+    e.preventDefault()
+    setReturnError('')
+    setReturning(true)
+    try {
+      const { data } = await api.put(`/orders/${order._id}/return`, { reason, note: returnNote })
+      setOrder((prev) => ({ ...prev, ...data.data, user: prev.user }))
+      setReturnOpen(false)
+    } catch (err) {
+      setReturnError(getErrorMessage(err))
+    } finally {
+      setReturning(false)
+    }
+  }
+
+  // the 14 days count from the day it was delivered
+  const deliveredEntry = [...(order.statusHistory || [])].reverse().find((h) => h.status === 'delivered')
+  const deliveredOn = new Date(deliveredEntry?.at || order.updatedAt)
+  const daysLeft = Math.ceil(RETURN_WINDOW_DAYS - (Date.now() - deliveredOn.getTime()) / 86400000)
 
   // only the buyer of a delivered order can review (not the seller / admin looking at it)
   const isBuyer = user && String(order.user?._id || order.user) === String(user._id)
@@ -144,6 +179,103 @@ export default function OrderDetail() {
             </button>
           )}
           {cancelError && <span className="text-sm text-red-600 dark:text-red-400">{cancelError}</span>}
+        </div>
+      )}
+
+      {/* the seller / admin who opens the order from a notification can answer the return right here */}
+      {!isBuyer && order.returnRequest && (
+        <div className="mb-8">
+          <ReturnPanel order={order} onUpdated={(upd) => setOrder((prev) => ({ ...prev, ...upd, user: prev.user }))} />
+        </div>
+      )}
+
+      {/* returns: only for the buyer of a delivered order, within 14 days */}
+      {isBuyer && order.status === 'delivered' && (
+        <div className="mb-8">
+          {order.returnRequest ? (
+            <div className="rounded-2xl border border-slate-150 dark:border-white/10 p-5 text-sm">
+              <div className="flex items-center gap-2 flex-wrap mb-2">
+                <span className={`text-xs font-medium px-2.5 py-1 rounded-full ${RETURN_STATUS[order.returnRequest.status].tone}`}>
+                  {RETURN_STATUS[order.returnRequest.status].label}
+                </span>
+                <span className="text-xs text-slate-550 dark:text-slate-450">
+                  requested {new Date(order.returnRequest.requestedAt).toLocaleDateString()}
+                </span>
+              </div>
+              <p className="text-slate-550 dark:text-slate-450">Reason: {order.returnRequest.reason}</p>
+              {order.returnRequest.response && (
+                <p className="mt-1">Seller's reply: {order.returnRequest.response}</p>
+              )}
+              <p className="mt-2 text-xs text-slate-550 dark:text-slate-450">
+                {{
+                  requested: 'The seller will review your request and reply here.',
+                  approved: 'Approved. The courier will collect the item; your refund follows once it reaches the seller.',
+                  rejected: 'This return was not accepted. You can contact support from the Help page.',
+                  refunded: 'The item was received and your refund is being processed.',
+                }[order.returnRequest.status]}
+              </p>
+            </div>
+          ) : daysLeft > 0 ? (
+            returnOpen ? (
+              <form onSubmit={handleReturn} className="rounded-2xl border border-slate-150 dark:border-white/10 p-5 space-y-4">
+                <p className="font-medium text-sm">Return this order</p>
+                <div>
+                  <label htmlFor="returnReason" className="text-sm font-medium block mb-1.5">Why are you returning it?</label>
+                  <select
+                    id="returnReason"
+                    required
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                    className="w-full px-4 py-3 rounded-xl border border-slate-150 dark:border-white/15 bg-transparent text-base sm:text-sm outline-none focus-ring"
+                  >
+                    <option value="" className="text-ink">Choose a reason</option>
+                    {RETURN_REASONS.map((r) => (
+                      <option key={r} value={r} className="text-ink">{r}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="returnNote" className="text-sm font-medium block mb-1.5">Anything else? <span className="text-slate-450 font-normal">(optional)</span></label>
+                  <textarea
+                    id="returnNote"
+                    rows={3}
+                    maxLength={300}
+                    value={returnNote}
+                    onChange={(e) => setReturnNote(e.target.value)}
+                    placeholder="Tell the seller what went wrong"
+                    className="w-full px-4 py-3 rounded-xl border border-slate-150 dark:border-white/15 bg-transparent text-base sm:text-sm outline-none focus-ring"
+                  />
+                </div>
+                <div className="flex items-center gap-3 flex-wrap">
+                  <button
+                    type="submit"
+                    disabled={returning || !reason}
+                    className="rounded-full bg-ink dark:bg-paper text-paper dark:text-ink px-5 py-2 text-sm font-medium disabled:opacity-60"
+                  >
+                    {returning ? 'Sending…' : 'Send return request'}
+                  </button>
+                  <button type="button" onClick={() => setReturnOpen(false)} className="rounded-full border border-slate-150 dark:border-white/15 px-5 py-2 text-sm">
+                    Cancel
+                  </button>
+                  {returnError && <span className="text-sm text-red-600 dark:text-red-400">{returnError}</span>}
+                </div>
+              </form>
+            ) : (
+              <div className="flex items-center gap-3 flex-wrap">
+                <button
+                  onClick={() => setReturnOpen(true)}
+                  className="rounded-full border border-slate-150 dark:border-white/15 px-4 py-1.5 text-sm hover:border-signal hover:text-signal"
+                >
+                  Return an item
+                </button>
+                <span className="text-xs text-slate-550 dark:text-slate-450">
+                  {daysLeft} day{daysLeft > 1 ? 's' : ''} left to return
+                </span>
+              </div>
+            )
+          ) : (
+            <p className="text-xs text-slate-550 dark:text-slate-450">The {RETURN_WINDOW_DAYS}-day return window for this order has ended.</p>
+          )}
         </div>
       )}
 

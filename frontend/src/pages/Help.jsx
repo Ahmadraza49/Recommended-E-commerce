@@ -24,6 +24,10 @@ const faqs = [
     a: 'Yes, while it is still pending or confirmed. Open the order and choose cancel. Once an order has shipped it can no longer be cancelled. Stock is returned to the seller when you cancel.',
   },
   {
+    q: 'Can I return an order?',
+    a: 'Yes, within 14 days of delivery. Open the delivered order, choose Return an item, pick a reason and send the request. The seller reviews it and replies on the same page. If it is approved, the courier collects the item and your refund is processed once it reaches the seller. Cash on delivery refunds are handled by the seller or support.',
+  },
+  {
     q: 'How do coupons work?',
     a: 'Enter a coupon code at checkout. A coupon must be active, not expired, meet its minimum order amount and can be used once per account.',
   },

@@ -6,7 +6,7 @@ import {
   suggestStoreNames, writeStoreDescription, writeProductCopy,
 } from '../services/aiService.js'
 
-import { resolveSearch } from '../utils/searchQuery.js'
+import { resolveSearch, tokenize } from '../utils/searchQuery.js'
 
 const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
@@ -29,9 +29,63 @@ export const aiChat = asyncHandler(async (req, res) => {
     .slice(-10)
     .map((h) => ({ role: h?.role, text: String(h?.text || '').slice(0, 1000) }))
 
-  const reply = await chatWithAI(message, history)
+  const catalog = await lookupCatalog(message, history)
+  const reply = await chatWithAI(message, history, { catalog })
   res.json({ success: true, data: reply })
 })
+
+// words that carry no product meaning in a chat message ("do you have…", "mujhe … chahiye")
+const CHAT_FILLERS = new Set([
+  'do', 'you', 'have', 'has', 'any', 'is', 'are', 'there', 'it', 'its', 'this', 'that', 'what', 'which', 'can', 'could',
+  'get', 'give', 'show', 'tell', 'find', 'want', 'wants', 'need', 'needs', 'looking', 'look', 'please', 'pls', 'hi', 'hello',
+  'hey', 'me', 'my', 'we', 'your', 'how', 'much', 'many', 'price', 'cost', 'available', 'availability', 'stock', 'sell',
+  'selling', 'buy', 'order', 'about', 'some', 'any', 'one', 'i', 'am', 'im', 'would', 'like', 'also', 'ok', 'okay',
+  'mujhy', 'mujhe', 'mjhe', 'mjhy', 'muje', 'mera', 'meri', 'chahiye', 'chaye', 'chahye', 'chiye', 'chaiye', 'hai', 'hain',
+  'ha', 'han', 'kya', 'ka', 'ki', 'ke', 'ko', 'me', 'mein', 'main', 'mn', 'aap', 'ap', 'apke', 'apka', 'kia', 'koi', 'ye',
+  'yeh', 'wo', 'woh', 'kitne', 'kitna', 'ka', 'dikhao', 'batao', 'bata', 'do', 'dedo', 'lena', 'khareedna', 'sasta', 'achi',
+  'acha', 'acchi', 'bhi', 'aur', 'se', 'par', 'pe', 'kahan', 'kab', 'kaise', 'hy', 'hn', 'thk', 'abhi', 'sab',
+])
+
+// Looks the shopper's words up in the real store so the assistant never has to guess what is in stock.
+// Returns plain text that goes into the prompt (or '' when the message is not about a product).
+const lookupCatalog = async (message, history) => {
+  try {
+    const words = tokenize(message).filter((t) => !CHAT_FILLERS.has(t))
+    // a follow-up like "and the price?" has no product word — reuse the last thing the shopper asked about
+    const lastUser = [...history].reverse().find((h) => h.role === 'user')
+    const fallback = lastUser ? tokenize(lastUser.text).filter((t) => !CHAT_FILLERS.has(t)) : []
+    const terms = words.length ? words : fallback
+    const categories = (await Product.distinct('category', { status: 'active' })).join(', ')
+
+    if (!terms.length) {
+      return `Store categories: ${categories}. (The shopper's message names no product, so no product search was run.)`
+    }
+
+    const { filter, tier } = await resolveSearch(terms.join(' '), { status: 'active' })
+    // tier 1–2 = the store really stocks it; tier 3 = only loosely similar; tier 4 = nothing close
+    if (tier >= 4) {
+      return `Searched the store for "${terms.join(' ')}": NO matching products. Store categories: ${categories}.`
+    }
+    const found = await Product.find(filter)
+      .sort('-views')
+      .limit(5)
+      .select('name brand category price discountPrice stockQuantity')
+      .lean()
+    const lines = found.map(
+      (p) =>
+        `- ${p.name}${p.brand ? ` (${p.brand})` : ''} · ${p.category} · Rs ${p.discountPrice || p.price} · ${
+          p.stockQuantity > 0 ? 'in stock' : 'OUT OF STOCK'
+        }`
+    )
+    return (
+      `Searched the store for "${terms.join(' ')}": ${
+        tier <= 2 ? 'these products match' : 'no exact match, only loosely similar products'
+      }.\n${lines.join('\n')}\nStore categories: ${categories}.`
+    )
+  } catch {
+    return '' // never let a lookup problem stop the chat
+  }
+}
 
 // @desc    AI-powered natural language product search
 // @route   POST /api/ai/smart-search

@@ -88,7 +88,12 @@ export default function Checkout() {
       await clearCart()
       navigate(`/orders/${data.data._id}`, { state: { justPlaced: true } })
     } catch (err) {
-      setError(err.response?.data?.message || 'Could not place order')
+      setError(
+        err.response?.data?.message ||
+          (err.response
+            ? 'Could not place order'
+            : 'Cannot reach the server right now (it may be waking up). Please wait a few seconds and try again.')
+      )
     } finally {
       setPlacing(false)
     }

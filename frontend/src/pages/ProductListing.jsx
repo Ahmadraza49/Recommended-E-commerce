@@ -216,8 +216,13 @@ export default function ProductListing() {
                       <img
                         src={p.images?.[0]}
                         alt={p.name}
-                        loading="lazy"
-                        className="h-full w-full object-cover group-hover:scale-[1.04] transition-transform duration-500"
+                        // first screen of cards loads right away; the rest start before they scroll into view
+                        loading={i < 6 ? 'eager' : 'lazy'}
+                        fetchPriority={i < 3 ? 'high' : 'auto'}
+                        decoding="async"
+                        onLoad={(e) => e.currentTarget.classList.remove('opacity-0')}
+                        ref={(el) => { if (el?.complete && el.naturalWidth) el.classList.remove('opacity-0') }}
+                        className="h-full w-full object-cover opacity-0 group-hover:scale-[1.04] transition duration-500"
                       />
                       {p.discountPrice > 0 && (
                         <span className="absolute top-3 left-3 bg-signal text-white text-[11px] font-mono px-2 py-1 rounded-full">

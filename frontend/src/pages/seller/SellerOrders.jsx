@@ -23,7 +23,7 @@ export default function SellerOrders() {
     })
   }
 
-  useEffect(load, [])
+  useEffect(() => { load() }, [])
 
   const updateStatus = async (orderId, status) => {
     setError('')

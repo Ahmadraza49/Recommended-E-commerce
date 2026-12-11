@@ -17,7 +17,7 @@ export default function SellerProducts() {
     })
   }
 
-  useEffect(load, [])
+  useEffect(() => { load() }, [])
 
   const handleDelete = async (p) => {
     const ok = await confirm({

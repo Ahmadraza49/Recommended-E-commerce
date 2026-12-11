@@ -16,8 +16,14 @@ export default function AdminCoupons() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
-  const load = () => api.get('/coupons').then(({ data }) => { setCoupons(data.data); setLoading(false) })
-  useEffect(load, [])
+  const load = () =>
+    api
+      .get('/coupons')
+      .then(({ data }) => setCoupons(data.data))
+      .catch(() => {})
+      .finally(() => setLoading(false))
+  // braces matter: an effect must not return the promise load() gives back
+  useEffect(() => { load() }, [])
 
   const handleCreate = async (e) => {
     e.preventDefault()
@@ -131,6 +137,16 @@ export default function AdminCoupons() {
                 {c.minOrderAmount > 0 && ` · min Rs. ${c.minOrderAmount}`}
                 {' · '}{c.usedCount}/{c.usageLimit} used
                 {' · expires '}{new Date(c.expiresAt).toLocaleDateString()}
+                {Array.isArray(c.usedBy) && c.usedBy.filter(Boolean).length > 0 && (
+                  <details className="mt-1.5">
+                    <summary className="cursor-pointer text-xs text-signal">Used by {c.usedBy.filter(Boolean).length}</summary>
+                    <ul className="mt-1 space-y-0.5 text-xs">
+                      {c.usedBy.filter(Boolean).map((u, idx) => (
+                        <li key={u?._id || idx}>{u?.name ? `${u.name} · ${u.email}` : 'A buyer'}</li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
               </div>
               <button
                 onClick={() => handleToggle(c)}

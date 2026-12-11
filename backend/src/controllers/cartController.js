@@ -19,15 +19,31 @@ const getOrCreateCart = async (userId) => {
   return cart
 }
 
+const PRODUCT_FIELDS = 'name slug price discountPrice images stockQuantity status'
+
+// Every cart response goes through here so the client always gets full product details
+// (name, price, image) — never bare ids — and products that were deleted or unpublished
+// are dropped from the cart instead of showing up as blank "Rs 0" lines.
+const sendCart = async (res, cart, status = 200) => {
+  await cart.populate('items.product', PRODUCT_FIELDS)
+  const live = cart.items.filter((i) => i.product && i.product.status === 'active')
+  const removedCount = cart.items.length - live.length
+  if (removedCount > 0) {
+    cart.items = live.map((i) => ({
+      product: i.product._id, quantity: i.quantity, color: i.color, size: i.size,
+    }))
+    await cart.save()
+    await cart.populate('items.product', PRODUCT_FIELDS)
+  }
+  res.status(status).json({ success: true, data: cart, removedCount })
+}
+
 // @desc    Get current user's cart
 // @route   GET /api/cart
 // @access  Private
 export const getCart = asyncHandler(async (req, res) => {
-  const cart = await Cart.findOne({ user: req.user._id }).populate(
-    'items.product',
-    'name slug price discountPrice images stockQuantity'
-  )
-  res.json({ success: true, data: cart || { items: [] } })
+  const cart = await getOrCreateCart(req.user._id)
+  await sendCart(res, cart)
 })
 
 // @desc    Add item to cart
@@ -63,7 +79,7 @@ export const addToCart = asyncHandler(async (req, res) => {
   else cart.items.push({ product: productId, quantity, color, size })
 
   await cart.save()
-  res.status(201).json({ success: true, data: cart })
+  await sendCart(res, cart, 201)
 })
 
 // @desc    Update item quantity
@@ -87,7 +103,7 @@ export const updateCartItem = asyncHandler(async (req, res) => {
 
   item.quantity = quantity
   await cart.save()
-  res.json({ success: true, data: cart })
+  await sendCart(res, cart)
 })
 
 // @desc    Remove item from cart
@@ -97,7 +113,7 @@ export const removeFromCart = asyncHandler(async (req, res) => {
   const cart = await getOrCreateCart(req.user._id)
   cart.items = cart.items.filter((i) => String(i.product) !== req.params.productId)
   await cart.save()
-  res.json({ success: true, data: cart })
+  await sendCart(res, cart)
 })
 
 // @desc    Clear cart
@@ -107,5 +123,5 @@ export const clearCart = asyncHandler(async (req, res) => {
   const cart = await getOrCreateCart(req.user._id)
   cart.items = []
   await cart.save()
-  res.json({ success: true, data: cart })
+  await sendCart(res, cart)
 })

@@ -136,11 +136,29 @@ export const validateCoupon = asyncHandler(async (req, res) => {
   })
 })
 
+// @desc    Public offers this buyer can still use (shown at checkout)
+// @route   GET /api/coupons/available
+// @access  Private
+export const getAvailableCoupons = asyncHandler(async (req, res) => {
+  const coupons = await Coupon.find({
+    isActive: true,
+    welcomeOnly: false, // the welcome offer is claimed separately
+    seller: null,
+    expiresAt: { $gte: new Date() },
+    usedBy: { $ne: req.user._id },
+    $expr: { $lt: ['$usedCount', '$usageLimit'] },
+  })
+    .select('code discountType discountValue minOrderAmount expiresAt')
+    .sort('-discountValue')
+    .limit(10)
+  res.json({ success: true, data: coupons })
+})
+
 // @desc    List all coupons (admin)
 // @route   GET /api/coupons
 // @access  Private/Admin
 export const getCoupons = asyncHandler(async (req, res) => {
-  const coupons = await Coupon.find().sort('-createdAt')
+  const coupons = await Coupon.find().sort('-createdAt').populate('usedBy', 'name email')
   res.json({ success: true, data: coupons })
 })
 

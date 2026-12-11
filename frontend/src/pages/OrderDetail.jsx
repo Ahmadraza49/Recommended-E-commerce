@@ -100,7 +100,11 @@ export default function OrderDetail() {
             Order #{order.trackingId}
           </h1>
           <p className="text-sm text-slate-550 dark:text-slate-450 mt-1.5">
-            Placed on {new Date(order.createdAt).toLocaleDateString()} · Courier: {order.courier}
+            Placed on {new Date(order.createdAt).toLocaleDateString()}
+            {/* a courier is only named once the parcel has actually been handed over */}
+            {['shipped', 'out_for_delivery', 'delivered'].includes(order.status) && order.courier
+              ? ` · Courier: ${order.courier}`
+              : order.status === 'cancelled' ? '' : ' · Courier assigned when shipped'}
           </p>
         </div>
         <span className="font-mono text-lg">{formatPrice(order.totalPrice)}</span>

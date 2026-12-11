@@ -1,6 +1,6 @@
 import express from 'express'
 import {
-  validateCoupon, getWelcomeOffer, claimWelcomeOffer, getCoupons, createCoupon, updateCoupon, deleteCoupon,
+  validateCoupon, getWelcomeOffer, claimWelcomeOffer, getAvailableCoupons, getCoupons, createCoupon, updateCoupon, deleteCoupon,
 } from '../controllers/couponController.js'
 import { protect, authorize } from '../middlewares/authMiddleware.js'
 
@@ -8,6 +8,7 @@ const router = express.Router()
 router.use(protect)
 
 router.post('/validate', validateCoupon)
+router.get('/available', getAvailableCoupons)
 router.get('/welcome', getWelcomeOffer)
 router.post('/welcome/claim', claimWelcomeOffer)
 

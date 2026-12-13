@@ -100,6 +100,19 @@ export const compareAlgorithms = async ({ productId, userId, limit = 5 }) => {
 /* For the admin "Recommendations" page: the user groups and what each group bought. */
 export const getGroupOverview = async () => {
   const { byUser } = await loadPurchases()
+
+  // orders can outlive their account or product (re-seeding, deletions): leave those out of this report
+  const [buyers, stillListed] = await Promise.all([
+    User.find({ _id: { $in: [...byUser.keys()] } }).select('_id').lean(),
+    Product.find({ _id: { $in: [...byUser.values()].flatMap((s) => [...s]) } }).select('_id').lean(),
+  ])
+  const buyerIds = new Set(buyers.map((u) => String(u._id)))
+  const listedIds = new Set(stillListed.map((p) => String(p._id)))
+  for (const [u, bought] of byUser) {
+    const kept = [...bought].filter((p) => listedIds.has(String(p)))
+    if (!buyerIds.has(String(u)) || !kept.length) byUser.delete(u)
+    else byUser.set(u, new Set(kept))
+  }
   const groups = buildGroups(byUser)
 
   const userIds = groups.flat()

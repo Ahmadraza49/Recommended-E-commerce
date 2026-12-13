@@ -60,8 +60,8 @@ const seed = async () => {
       name: s.storeName,
       slug: slugify(s.storeName),
       description: `${s.storeName} — trusted seller on Apex marketplace.`,
-      rating: Number((4 + Math.random()).toFixed(1)),
-      numReviews: rand(20, 400),
+      rating: 0, // ratings come only from real reviews
+      numReviews: 0,
       isVerified: true,
     })
 
@@ -87,7 +87,6 @@ const seed = async () => {
       const name = `${pick(meta.brands, 1)[0]} ${names[i]}`
       const price = rand(meta.priceRange[0], meta.priceRange[1])
       const hasDiscount = Math.random() < 0.35
-      const numReviews = rand(3, 240)
 
       await Product.create({
         seller: seller._id,
@@ -105,8 +104,8 @@ const seed = async () => {
         images: meta.productImages?.[names[i]]?.length
           ? meta.productImages[names[i]]
           : pick(meta.images, Math.min(3, meta.images.length)),
-        rating: Number((3.5 + Math.random() * 1.5).toFixed(1)),
-        numReviews,
+        rating: 0,
+        numReviews: 0,
         isFeatured: Math.random() < 0.15,
         isFlashSale: hasDiscount && Math.random() < 0.4,
         status: 'active',

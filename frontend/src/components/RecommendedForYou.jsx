@@ -71,7 +71,7 @@ export default function RecommendedForYou() {
                     <span className="font-mono text-sm">{formatPrice(p.discountPrice || p.price)}</span>
                     <span className="flex items-center gap-1 text-xs text-slate-550 dark:text-slate-450">
                       <Star size={12} className="fill-signal text-signal" />
-                      {p.rating?.toFixed(1) || '—'}
+                      {p.numReviews > 0 ? p.rating.toFixed(1) : 'New'}
                     </span>
                   </div>
                 </div>

@@ -17,7 +17,7 @@ const PAYMENT_OPTIONS = [
 
 export default function Checkout() {
   const navigate = useNavigate()
-  const { items, total, clearCart } = useCartStore()
+  const { items, total, clearCart, loaded } = useCartStore()
 
   const [address, setAddress] = useState({
     fullName: '', phone: '', province: '', city: '', street: '', postalCode: '',
@@ -104,6 +104,10 @@ export default function Checkout() {
     } finally {
       setPlacing(false)
     }
+  }
+
+  if (!items.length && !loaded) {
+    return <p className="py-32 text-center text-sm text-slate-450">Loading your cart…</p>
   }
 
   if (!items.length) {

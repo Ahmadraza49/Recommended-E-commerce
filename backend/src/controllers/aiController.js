@@ -43,7 +43,9 @@ const CHAT_FILLERS = new Set([
   'mujhy', 'mujhe', 'mjhe', 'mjhy', 'muje', 'mera', 'meri', 'chahiye', 'chaye', 'chahye', 'chiye', 'chaiye', 'hai', 'hain',
   'ha', 'han', 'kya', 'ka', 'ki', 'ke', 'ko', 'me', 'mein', 'main', 'mn', 'aap', 'ap', 'apke', 'apka', 'kia', 'koi', 'ye',
   'yeh', 'wo', 'woh', 'kitne', 'kitna', 'ka', 'dikhao', 'batao', 'bata', 'do', 'dedo', 'lena', 'khareedna', 'sasta', 'achi',
-  'acha', 'acchi', 'bhi', 'aur', 'se', 'par', 'pe', 'kahan', 'kab', 'kaise', 'hy', 'hn', 'thk', 'abhi', 'sab',
+  'acha', 'acchi', 'bhi',
+  'pay', 'paying', 'payment', 'jazzcash', 'easypaisa', 'jazz', 'cash', 'card', 'cod', 'delivery', 'return', 'returns',
+  'refund', 'cancel', 'coupon', 'code', 'track', 'can', 'with', 'via', 'aur', 'se', 'par', 'pe', 'kahan', 'kab', 'kaise', 'hy', 'hn', 'thk', 'abhi', 'sab',
 ])
 
 // Looks the shopper's words up in the real store so the assistant never has to guess what is in stock.
@@ -104,9 +106,14 @@ export const aiSmartSearch = asyncHandler(async (req, res) => {
   if (filters.category) dbFilter.category = filters.category
   if (filters.brand) dbFilter.brand = filters.brand
   if (filters.minPrice || filters.maxPrice) {
-    dbFilter.price = {}
-    if (filters.minPrice) dbFilter.price.$gte = filters.minPrice
-    if (filters.maxPrice) dbFilter.price.$lte = filters.maxPrice
+    // compare against what the shopper actually pays
+    const paid = { $cond: [{ $gt: ['$discountPrice', 0] }, '$discountPrice', '$price'] }
+    dbFilter.$expr = {
+      $and: [
+        ...(filters.minPrice ? [{ $gte: [paid, Number(filters.minPrice)] }] : []),
+        ...(filters.maxPrice ? [{ $lte: [paid, Number(filters.maxPrice)] }] : []),
+      ],
+    }
   }
   // Search the way the navbar does (plural-tolerant, widening). If the strict filters (category / brand /
   // price) leave nothing, relax them step by step so the shopper always sees something close.
@@ -117,14 +124,19 @@ export const aiSmartSearch = asyncHandler(async (req, res) => {
     return { found, tier }
   }
 
-  let { found: products, tier } = await run(dbFilter)
-  if (!products.length) {
+  // tier 4 means "nothing like it, here is what is popular" — before settling for that, relax the filters
+  const matched = (r) => r.found.length > 0 && r.tier < 4
+  let result = await run(dbFilter)
+  if (!matched(result)) {
     // 2) drop the price range, 3) drop category/brand too
     const noPrice = { status: 'active', ...(dbFilter.category && { category: dbFilter.category }), ...(dbFilter.brand && { brand: dbFilter.brand }) }
-    ;({ found: products, tier } = await run(noPrice))
-    if (!products.length) ({ found: products, tier } = await run({ status: 'active' }))
-    tier = Math.max(tier, 2)
+    for (const base of [noPrice, { status: 'active' }]) {
+      result = await run(base)
+      if (matched(result)) break
+    }
+    result.tier = Math.max(result.tier, 2)
   }
+  const { found: products, tier } = result
 
   res.json({ success: true, data: products, parsedFilters: filters, tier })
 })

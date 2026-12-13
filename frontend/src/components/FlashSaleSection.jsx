@@ -103,7 +103,7 @@ export default function FlashSaleSection() {
                       )}
                     </div>
                     <span className="flex items-center gap-1 text-xs text-slate-550 dark:text-slate-450 mt-1">
-                      <Star size={11} className="fill-signal text-signal" /> {p.rating?.toFixed(1) || '—'}
+                      <Star size={11} className="fill-signal text-signal" /> {p.numReviews > 0 ? p.rating.toFixed(1) : 'New'}
                     </span>
                   </div>
                 </Link>

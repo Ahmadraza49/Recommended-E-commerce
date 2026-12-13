@@ -5,6 +5,13 @@ import api, { getErrorMessage } from '../lib/api'
 
 const WELCOME = "Hi! I'm Apex's AI assistant. Ask me about products, orders, shipping, or returns."
 
+// The AI replies with light markdown: show **bold** as bold and "* " lists as bullets.
+const formatReply = (text) =>
+  text
+    .replace(/^\s*[*-]\s+/gm, '• ')
+    .split(/\*\*(.+?)\*\*/g)
+    .map((part, i) => (i % 2 ? <strong key={i}>{part}</strong> : part))
+
 export default function ChatWidget() {
   const [open, setOpen] = useState(false)
   const [messages, setMessages] = useState([{ role: 'model', text: WELCOME }])
@@ -71,7 +78,7 @@ export default function ChatWidget() {
                         : 'bg-slate-150/50 dark:bg-white/5 rounded-bl-sm'
                     }`}
                   >
-                    {m.text}
+                    {m.role === 'model' ? formatReply(m.text) : m.text}
                   </div>
                 </div>
               ))}

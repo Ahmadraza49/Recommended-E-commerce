@@ -4,6 +4,7 @@ import api from '../lib/api'
 export const useCartStore = create((set, get) => ({
   items: [],
   loading: false,
+  loaded: false, // true once the cart has been fetched at least once
 
   count: () => get().items.reduce((s, i) => s + i.quantity, 0),
   total: () =>
@@ -16,9 +17,9 @@ export const useCartStore = create((set, get) => ({
     set({ loading: true })
     try {
       const { data } = await api.get('/cart')
-      set({ items: data.data.items || [], loading: false })
+      set({ items: data.data.items || [], loading: false, loaded: true })
     } catch {
-      set({ loading: false })
+      set({ loading: false, loaded: true })
     }
   },
 

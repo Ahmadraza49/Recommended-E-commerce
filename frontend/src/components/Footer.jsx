@@ -14,7 +14,7 @@ export default function Footer() {
       title: 'Shop',
       links: [
         { label: 'New arrivals', to: '/products?sort=-createdAt' },
-        { label: 'Best sellers', to: '/products?sort=-numReviews' },
+        { label: 'Best sellers', to: '/products?sort=-views' },
         { label: 'Categories', to: '/products' },
         { label: 'Flash sales', to: '/products?flash=true' },
       ],

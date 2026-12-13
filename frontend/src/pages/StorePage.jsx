@@ -52,7 +52,7 @@ export default function StorePage() {
   const stats = [
     { icon: Package, label: `${products.length} products` },
     { icon: Users, label: `${followerCount} followers` },
-    { icon: Star, label: `${store.rating?.toFixed(1) || '0.0'} rating`, fill: true },
+    { icon: Star, label: store.numReviews > 0 ? `${store.rating.toFixed(1)} rating` : 'New store', fill: true },
     { icon: CalendarDays, label: `Since ${new Date(store.createdAt).getFullYear()}` },
   ]
 

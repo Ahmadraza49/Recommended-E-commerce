@@ -182,9 +182,17 @@ export default function ProductDetail() {
 
           <div className="flex items-center gap-4 mt-3">
             <span className="flex items-center gap-1 text-sm">
-              <Star size={14} className="fill-signal text-signal" />
-              {product.rating?.toFixed(1) || '—'}
-              <span className="text-slate-550 dark:text-slate-450">({product.numReviews} reviews)</span>
+              {product.numReviews > 0 ? (
+                <>
+                  <Star size={14} className="fill-signal text-signal" />
+                  {product.rating.toFixed(1)}
+                  <span className="text-slate-550 dark:text-slate-450">
+                    ({product.numReviews} review{product.numReviews > 1 ? 's' : ''})
+                  </span>
+                </>
+              ) : (
+                <span className="text-slate-550 dark:text-slate-450">No reviews yet</span>
+              )}
             </span>
             <span className={`text-xs font-mono ${product.stockQuantity > 0 ? 'text-emerald-600' : 'text-red-500'}`}>
               {product.stockQuantity > 0 ? `${product.stockQuantity} in stock` : 'Out of stock'}
@@ -286,7 +294,7 @@ export default function ProductDetail() {
               <Truck size={16} /> Fast delivery
             </div>
             <div className="flex flex-col items-center text-center gap-1.5 py-3 rounded-xl bg-slate-150/30 dark:bg-white/5">
-              <RotateCcw size={16} /> 30-day returns
+              <RotateCcw size={16} /> 14-day returns
             </div>
             <div className="flex flex-col items-center text-center gap-1.5 py-3 rounded-xl bg-slate-150/30 dark:bg-white/5">
               <ShieldCheck size={16} /> Verified seller
